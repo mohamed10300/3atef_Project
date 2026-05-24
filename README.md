@@ -51,15 +51,17 @@ Open [http://localhost:3000](http://localhost:3000) — you'll be redirected to 
 5. Watch the system:
    - Parse vendor prices from Excel
    - Scrape live market prices from Booking.com
-   - Compare market vs vendor
+   - Store Booking.com prices in the event country's local currency
    - Analyze booking policies via GPT-4o
-   - Run the approval engine (3 hotels ≥ $4 cheaper = APPROVED)
+   - Keep provider validation disabled until provider API access is restored
    - Generate a downloadable PDF report
 6. View results on the event detail page
 
-## Approval Rule
+## Current Pricing Mode
 
-> If at least **3 hotels** have a live market price cheaper than the vendor price by **≥ $4.00**, the event is **AUTO-APPROVED**. Otherwise → **REJECTED**.
+The current system runs in Booking.com-only mode. It fetches live Booking.com prices in the hotel's local currency and does not create estimated provider prices.
+
+When provider access is restored, provider validation can be re-enabled with the rule that provider pricing must be cheaper than Booking.com by at least 40 units in the hotel's local currency.
 
 ## Project Structure
 

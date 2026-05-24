@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { HotelComparisonTable } from '@/components/HotelComparisonTable'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getEvents, getHotels } from '@/lib/api'
+import { getLocalCurrency } from '@/lib/currency'
 import type { Event, Hotel } from '@/lib/types'
 
 export default function HotelsPage() {
@@ -28,12 +29,13 @@ export default function HotelsPage() {
   }, [selectedEventId])
 
   const selectedEvent = events.find((e) => e.id === selectedEventId)
+  const currency = getLocalCurrency(selectedEvent?.country)
 
   return (
     <div className="p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-[#f5f5f5]">Hotel Comparison</h1>
-        <p className="text-sm text-[#888] mt-1">Live market vs vendor pricing by event</p>
+        <p className="text-sm text-[#888] mt-1">Booking.com pricing by event</p>
       </div>
 
       <div className="flex items-center gap-3 mb-6">
@@ -45,24 +47,24 @@ export default function HotelsPage() {
           <SelectContent>
             {events.map((e) => (
               <SelectItem key={e.id} value={e.id}>
-                {e.name} — {e.city}
+                {e.name} - {e.city}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         {selectedEvent && (
           <span className="text-xs text-[#888]">
-            {hotels.length} hotels · {hotels.filter((h) => h.is_cheaper_than_vendor).length} cheaper than vendor
+            {hotels.length} hotels - {currency}
           </span>
         )}
       </div>
 
       {loading ? (
         <div className="rounded-lg border border-white/8 bg-[#111] p-12 text-center text-[#888]">
-          Loading hotel data…
+          Loading hotel data...
         </div>
       ) : (
-        <HotelComparisonTable hotels={hotels} />
+        <HotelComparisonTable hotels={hotels} currency={currency} />
       )}
     </div>
   )

@@ -1,4 +1,6 @@
 import type { ScrapedHotel } from '@/lib/types'
+import { getLocalCurrency } from '@/lib/currency'
+import { dedupeHotels, matchHotel, normalizeRoomDetails } from '@/lib/hotelMatching'
 
 export const STRICT_BOOKING_POLICY_TEXT =
   'Amendment not allowed. No refund. Charge 100%. No name change. No date change. Important notices: In case of any amendment please contact us to check the rates and conditions as these could change. Hotel will invoice the total amount of this booking in case of no show. En caso de modificacion, por favor contacten con nosotros para verificar las tarifas y condiciones de la reserva ya que podrian ser diferentes. En caso de no show el hotel se reserva el derecho de aplicar gastos del 100%.'
@@ -20,15 +22,17 @@ function buildBookingUrl(params: ScrapeInput): string {
   const dest = encodeURIComponent(`${city}, ${country}`)
   const checkin = checkIn ?? new Date().toISOString().split('T')[0]
   const checkout = checkOut ?? new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0]
+  const currency = getLocalCurrency(country)
 
   return (
     `https://www.booking.com/searchresults.html?dest_id=&dest_type=city&ss=${dest}` +
-    `&checkin=${checkin}&checkout=${checkout}&group_adults=1&no_rooms=1&group_children=0&selected_currency=USD`
+    `&checkin=${checkin}&checkout=${checkout}&group_adults=1&no_rooms=1&group_children=0&selected_currency=${currency}`
   )
 }
 
 export async function runHotelAgent(params: ScrapeInput): Promise<ScrapedHotel[]> {
   const searchUrl = buildBookingUrl(params)
+  const currency = getLocalCurrency(params.country)
 
   try {
     // Dynamic import so this module loads fine in environments without Playwright
@@ -50,7 +54,7 @@ export async function runHotelAgent(params: ScrapeInput): Promise<ScrapedHotel[]
     // Wait for hotel cards to appear
     await page.waitForSelector('[data-testid="property-card"]', { timeout: 15000 }).catch(() => {})
 
-    const hotels = await page.evaluate((policyText) => {
+    const hotels = await page.evaluate(({ policyText, selectedCurrency }) => {
       const cards = document.querySelectorAll('[data-testid="property-card"]')
       const results: ScrapedHotel[] = []
 
@@ -67,6 +71,8 @@ export async function runHotelAgent(params: ScrapeInput): Promise<ScrapedHotel[]
             card.querySelector('.bui-price-display__value') ??
             card.querySelector('[class*="price"]')
           const ratingEl = card.querySelector('[data-testid="review-score"]')
+          const starEl = card.querySelector('[data-testid="rating-stars"]') ??
+            card.querySelector('[aria-label*="star"]')
           const addressEl = card.querySelector('[data-testid="address"]')
           const linkEl = card.querySelector('a[href*="booking.com"]') ?? card.querySelector('a')
           const roomEl = card.querySelector('[data-testid="recommended-units"]') ??
@@ -75,19 +81,30 @@ export async function runHotelAgent(params: ScrapeInput): Promise<ScrapedHotel[]
           const name = nameEl?.textContent?.trim()
           if (!name) return
 
-          const priceText = priceEl?.textContent?.replace(/[^0-9.]/g, '') ?? ''
+          const rawPriceText = priceEl?.textContent ?? ''
+          const priceText = rawPriceText
+            .replace(/,/g, '')
+            .match(/\d+(?:\.\d+)?/)?.[0] ?? ''
           const price = parseFloat(priceText)
           if (isNaN(price) || price <= 0) return
 
           const ratingText = ratingEl?.textContent?.match(/\d+\.?\d*/)?.[0] ?? ''
           const rating = parseFloat(ratingText) || undefined
+          const starText = starEl?.getAttribute('aria-label') ?? starEl?.textContent ?? ''
+          const starRating = parseFloat(starText.match(/\d+\.?\d*/)?.[0] ?? '') || undefined
+          const cardText = card.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+          const propertyType = cardText.match(/\b(hotel|resort|apartment|aparthotel|hostel|villa|guest house)\b/i)?.[0]
+          const roomType = roomEl?.textContent?.replace(/\s+/g, ' ').trim()
 
           results.push({
             name,
             address: addressEl?.textContent?.trim(),
             rating,
-            roomType: roomEl?.textContent?.replace(/\s+/g, ' ').trim(),
+            starRating,
+            propertyType,
+            roomType,
             price,
+            currency: selectedCurrency,
             bookingUrl: (linkEl as HTMLAnchorElement)?.href,
             refundPolicy: 'No refund. Amendment not allowed. No name change. No date change.',
             cancellationPenalty: 'Charge 100% of the booking amount.',
@@ -100,24 +117,34 @@ export async function runHotelAgent(params: ScrapeInput): Promise<ScrapedHotel[]
       })
 
       return results
-    }, STRICT_BOOKING_POLICY_TEXT) as ScrapedHotel[]
+    }, { policyText: STRICT_BOOKING_POLICY_TEXT, selectedCurrency: currency }) as ScrapedHotel[]
 
     await browser.close()
 
-    const filtered = params.hotelNames?.length
-      ? hotels.filter((hotel) =>
-          params.hotelNames!.some((name) => {
-            const normalizedHotel = hotel.name.toLowerCase()
-            const normalizedTarget = name.toLowerCase()
-            const targetWords = normalizedTarget.split(/\s+/).filter((word) => word.length > 3)
-            return normalizedHotel.includes(normalizedTarget) ||
-              normalizedTarget.includes(normalizedHotel) ||
-              targetWords.some((word) => normalizedHotel.includes(word))
-          })
-        )
-      : hotels
+    const normalizedHotels = dedupeHotels(
+      hotels.map((hotel) => ({
+        ...hotel,
+        normalizedRoom: normalizeRoomDetails(hotel.roomType),
+      }))
+    )
 
-    return filtered.slice(0, 40)
+    const filtered = params.hotelNames?.length
+      ? params.hotelNames
+          .map((hotelName) => {
+            const ranked = normalizedHotels
+              .map((hotel) => ({
+                hotel,
+                match: matchHotel(hotel, { hotelName, vendorPrice: 0 }),
+              }))
+              .filter(({ match }) => match.matched)
+              .sort((a, b) => b.match.confidence - a.match.confidence)
+
+            return ranked[0]?.hotel
+          })
+          .filter((hotel): hotel is ScrapedHotel => Boolean(hotel))
+      : normalizedHotels
+
+    return dedupeHotels(filtered).slice(0, 40)
   } catch (err) {
     console.error('[hotelAgent] Playwright scrape failed:', err)
     // Return empty — pipeline will handle gracefully

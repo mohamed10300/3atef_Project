@@ -71,6 +71,7 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
     eventId: event.id,
     scrapedHotels,
     excelRows: excelData?.rows ?? [],
+    enableProviderComparison: false,
   })
 
   // Step 6: Analyze booking policies (GPT-4o)

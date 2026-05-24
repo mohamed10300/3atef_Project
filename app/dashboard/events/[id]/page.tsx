@@ -11,6 +11,7 @@ import { RiskIndicator } from '@/components/RiskIndicator'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDate, formatCurrency } from '@/lib/utils'
+import { getLocalCurrency } from '@/lib/currency'
 import type { Hotel, ApprovalDecision, Report } from '@/lib/types'
 
 async function getEventData(id: string) {
@@ -38,6 +39,7 @@ export default async function EventDetailPage({ params }: { params: { id: string
 
   const cheaperCount = hotels.filter((h) => h.is_cheaper_than_vendor).length
   const avgMarket = hotels.filter((h) => h.market_price).reduce((s, h) => s + h.market_price!, 0) / (hotels.filter((h) => h.market_price).length || 1)
+  const currency = getLocalCurrency(event.country)
 
   return (
     <div className="p-8">
@@ -98,7 +100,7 @@ export default async function EventDetailPage({ params }: { params: { id: string
           <CardHeader><CardTitle>Profitability</CardTitle></CardHeader>
           <CardContent>
             <ScoreBadge score={event.score} className="text-lg px-3 py-1" />
-            <p className="text-xs text-[#888] mt-2">Higher = more savings vs vendor</p>
+            <p className="text-xs text-[#888] mt-2">Provider comparison is paused in Booking.com-only mode</p>
           </CardContent>
         </Card>
         <Card>
@@ -116,12 +118,12 @@ export default async function EventDetailPage({ params }: { params: { id: string
               <span className="font-medium">{hotels.length}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#888]">Cheaper than vendor</span>
+              <span className="text-[#888]">Provider qualified</span>
               <span className="font-medium text-green-400">{cheaperCount}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#888]">Avg market price</span>
-              <span className="font-mono">{formatCurrency(avgMarket)}</span>
+              <span className="font-mono">{formatCurrency(avgMarket, currency)}</span>
             </div>
           </CardContent>
         </Card>
@@ -146,12 +148,12 @@ export default async function EventDetailPage({ params }: { params: { id: string
             <div>
               <div className="text-[#888] text-xs mb-1">Hotels Qualified</div>
               <div className="text-2xl font-bold tabular-nums">{decision.hotels_cheaper_count}</div>
-              <div className="text-xs text-[#888]">needed ≥3 with &gt;$4 diff</div>
+              <div className="text-xs text-[#888]">requires provider access and 40 local-currency savings</div>
             </div>
             <div>
               <div className="text-[#888] text-xs mb-1">Min Price Difference</div>
               <div className="text-xl font-bold font-mono text-green-400">
-                {decision.min_price_difference != null ? `$${decision.min_price_difference.toFixed(2)}` : '—'}
+                {decision.min_price_difference != null ? formatCurrency(decision.min_price_difference, currency) : '-'}
               </div>
             </div>
           </CardContent>
@@ -163,10 +165,10 @@ export default async function EventDetailPage({ params }: { params: { id: string
         <h2 className="text-base font-semibold text-[#f5f5f5] mb-4">
           Hotel Comparison
           <span className="ml-2 text-xs text-[#888] font-normal">
-            {cheaperCount} cheaper than vendor
+            Booking.com-only mode
           </span>
         </h2>
-        <HotelComparisonTable hotels={hotels} />
+        <HotelComparisonTable hotels={hotels} currency={currency} />
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import type { Event, Hotel, ApprovalResult, ScoreResult, Report } from '@/lib/types'
+import { getLocalCurrency } from '@/lib/currency'
 
 interface ReportInput {
   event: Event
@@ -9,6 +10,7 @@ interface ReportInput {
 
 export function runReportingAgent(input: ReportInput): Omit<Report, 'id' | 'generated_at' | 'pdf_url'> {
   const { event, hotels, decision, scores } = input
+  const currency = getLocalCurrency(event.country)
 
   const cheaperHotels = hotels.filter((h) => h.is_cheaper_than_vendor)
   const avgMarket =
@@ -24,6 +26,7 @@ export function runReportingAgent(input: ReportInput): Omit<Report, 'id' | 'gene
       eventName: event.name,
       eventType: event.type,
       location: `${event.city}, ${event.country}`,
+      currency,
       venue: event.venue_name,
       dates: `${event.start_date ?? 'TBD'} – ${event.end_date ?? 'TBD'}`,
       decision: decision.decision,
@@ -36,7 +39,8 @@ export function runReportingAgent(input: ReportInput): Omit<Report, 'id' | 'gene
       hotelsCheaperThanVendor: cheaperHotels.length,
       averageMarketPrice: parseFloat(avgMarket.toFixed(2)),
       averageVendorPrice: parseFloat(avgVendor.toFixed(2)),
-      averageSavingsOpportunity: parseFloat((avgMarket - avgVendor).toFixed(2)),
+      providerComparisonMode: 'booking_com_only',
+      averageSavingsOpportunity: undefined,
     },
     approval: {
       decision: decision.decision,

@@ -4,7 +4,8 @@ import { useState, useRef, DragEvent } from 'react'
 import { Upload, FileSpreadsheet, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { uploadExcel } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
+import { getLocalCurrency } from '@/lib/currency'
 import type { Event, ExcelRow } from '@/lib/types'
 
 interface UploadResult {
@@ -26,6 +27,7 @@ export function UploadDropzone({ onUploaded, eventDetails }: UploadDropzoneProps
   const [result, setResult] = useState<UploadResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const currency = getLocalCurrency(eventDetails?.country)
 
   function handleDragOver(e: DragEvent) {
     e.preventDefault()
@@ -151,10 +153,10 @@ export function UploadDropzone({ onUploaded, eventDetails }: UploadDropzoneProps
                   <tr key={i} className="border-b border-white/5 last:border-b-0">
                     <td className="px-3 py-2 text-[#f5f5f5]">{row.hotelName}</td>
                     <td className="px-3 py-2 text-right font-mono text-[#f5f5f5]">
-                      ${row.vendorPrice.toFixed(2)}
+                      {formatCurrency(row.vendorPrice, row.currency ?? currency)}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-[#888]">
-                      {row.competitorPrice != null ? `$${row.competitorPrice.toFixed(2)}` : '—'}
+                      {row.competitorPrice != null ? formatCurrency(row.competitorPrice, row.currency ?? currency) : '-'}
                     </td>
                     <td className="px-3 py-2 text-[#888]">{row.roomType ?? '—'}</td>
                   </tr>

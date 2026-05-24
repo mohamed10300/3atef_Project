@@ -1,3 +1,5 @@
+import type { NormalizedRoom } from '@/lib/hotelMatching'
+
 export type EventStatus = 'pending' | 'approved' | 'rejected'
 export type EventType = 'medical' | 'pharma' | 'tech' | 'industrial' | 'business'
 export type ReportType = 'approved_events' | 'rejected_events' | 'competitor_analysis' | 'risk_summary'
@@ -40,6 +42,7 @@ export interface Hotel {
   no_show_policy?: string
   availability: boolean
   booking_url?: string
+  currency?: string
   collected_at: string
 }
 
@@ -93,6 +96,7 @@ export interface ExcelRow {
   address?: string
   bookingUrl?: string
   bookingPolicy?: string
+  currency?: string
 }
 
 export interface ExcelParseResult {
@@ -122,7 +126,11 @@ export interface ScrapedHotel {
   rating?: number
   roomType?: string
   price: number
+  currency?: string
   bookingUrl?: string
+  propertyType?: string
+  starRating?: number
+  normalizedRoom?: NormalizedRoom
   refundPolicy?: string
   cancellationPenalty?: string
   noShowPolicy?: string
